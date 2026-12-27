@@ -1,0 +1,5 @@
+# build output
+obj/
+__pycache__/
+/source/Plugin_Companions.dll
+*.log

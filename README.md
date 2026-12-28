@@ -93,7 +93,7 @@ It does not touch your saves, and no original game files are replaced.
 
 1. Double-click **Torchlight 2 - True Companions** on the desktop. It starts the game with this mod only. To use other mods too, start `ModLauncher.exe` from the game folder and switch on **True Companions** there.
 2. Load or create a character. The game keeps modded characters in a separate `modsave` folder, so use a new or copied one.
-3. Press **T**, type `recruit all` and press **Enter**.
+3. Once you are in the game world, press **T**, type `recruit all` and press **Enter**. Nothing happens on the title screen.
 4. Try `follow me`, `explore and loot everything`, or `Vessa, hold here`.
 
 ## Keys and party panel
@@ -227,16 +227,25 @@ Orders are never sent to the model, only chat that is not an order. The plugin t
 
 - **Single player only.** In multiplayer the companions switch themselves off. The game does not tell other players about companions made this way, or about changes to their health and gear, so each player's game would drift apart.
 - **One game build only.** The plugin works with exact locations in the 1.27 program and does nothing on any other build.
-- **Logged errors after changing area.** The first real play session logged two errors just after a level change (`fault c0000005 ... in tick`). The plugin caught both and the game carried on. The cause has not been found yet.
 - **Before removing the mod**, dismiss your companions so that they drop what they carry.
+
+## Changes
+
+**1.1.1**
+- Fixed the errors logged as `fault c0000005 at 005a5114 in tick`. A companion could reach for gold that had been picked up a moment earlier. They now check that an item is still on the ground first.
+- Companions can no longer be recruited on the title screen. Before, they were lost when the game loaded and came back a few seconds later, and they could also join a different character.
+- The log now shows the time, each new area and how many companions arrived.
+
+**1.1**
+- Companions open chests, can be knocked down and rescued, and hit as hard as their weapons.
 
 ## Troubleshooting
 
-The log is `Documents\My Games\Runic Games\Torchlight 2\TrueCompanions.log`. It is written again each time the game starts.
+The log is `Documents\My Games\Runic Games\Torchlight 2\TrueCompanions.log`. It is written again each time the game starts, and every line has the time in front.
 
 | Problem | What to try |
 |---|---|
-| **T** does nothing | Check the log. `attached to Torchlight II 1.27` means the plugin loaded. No log means the plugin did not start: run `Install.ps1` again |
+| **T** does nothing | It only works in the game world, not on the title screen. Otherwise check the log. `attached to Torchlight II 1.27` means the plugin loaded. No log means the plugin did not start: run `Install.ps1` again |
 | The log says the plugin stays inactive | Your game is a different build |
 | `recruit all` brings nobody | The mod itself is not switched on. Use the desktop shortcut, or switch on True Companions in the mod launcher |
 | My character is missing | Modded characters are saved separately, in `modsave` |

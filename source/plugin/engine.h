@@ -38,6 +38,7 @@ struct WArg : WStr { explicit WArg(const wchar_t* s) { pad = 0; size = (u32)wcsl
 
 inline Obj* game() { return ((Obj*(__cdecl*)())(F_GetGameClient + D))(); }
 inline Obj* player() { Obj* g = game(); return g ? at<Obj*>(g, 0x2c) : nullptr; }
+inline bool playing() { Obj* g = game(); return g && at<int>(g, 0x1b60) == 1; }     // the game's own state: 0 title screen, 1 playing alone, 7 multiplayer, 9 quitting
 inline bool isMP() { Obj* g = game(); return g && T<bool>(F_IsMP, g); }
 inline Obj* level(Obj* ch) { Obj* r = at<Obj*>(ch, 0x1c4); return r ? T<Obj*>(F_LevelRefGet, r) : nullptr; }
 inline bool isType(Obj* o, int t) { return T<bool>(F_IsUnitType, o, t); }

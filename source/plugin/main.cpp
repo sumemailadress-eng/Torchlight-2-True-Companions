@@ -6,7 +6,7 @@ HMODULE g_self; Settings g_set; static FILE* g_log; static bool g_off; static in
 typedef int(__thiscall* Think)(void*, float, int);
 static Think g_playerThink, g_monThink; static float* g_leash;
 
-void logf(const char* f, ...) { if (!g_log) return; va_list a; va_start(a, f); vfprintf(g_log, f, a); va_end(a); fputc('\n', g_log); fflush(g_log); }
+void logf(const char* f, ...) { if (!g_log) return; va_list a; va_start(a, f); SYSTEMTIME t; GetLocalTime(&t); fprintf(g_log, "%02d:%02d:%02d ", t.wHour, t.wMinute, t.wSecond); vfprintf(g_log, f, a); va_end(a); fputc('\n', g_log); fflush(g_log); }
 static std::wstring docs() { wchar_t p[MAX_PATH] = L""; SHGetFolderPathW(0, CSIDL_PERSONAL, 0, 0, p); return std::wstring(p) + L"\\My Games\\Runic Games\\Torchlight 2\\"; }
 static int key(const wchar_t* ini, const wchar_t* k, int d) { wchar_t b[16]; GetPrivateProfileStringW(L"Keys", k, L"", b, 16, ini); return b[0] ? towupper(b[0]) : d; }
 static void settings() {
@@ -31,7 +31,7 @@ static int __fastcall monThink(void* self, void*, float dt, int b) {
 extern "C" __declspec(dllexport) void __cdecl dllStartPlugin() {
     static bool once; if (once) return; once = true; wchar_t x[MAX_PATH]; GetModuleFileNameW(nullptr, x, MAX_PATH); if (!wcsstr(_wcslwr(x), L"torchlight2.exe")) return;  // editor and other tools: do nothing
     HMODULE pin; GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&dllStartPlugin, &pin);   // our hooks outlive the unload at exit
-    std::wstring d = docs(); g_log = _wfsopen((d + L"TrueCompanions.log").c_str(), L"w", _SH_DENYWR); logf("True Companions 1.1"); settings();
+    std::wstring d = docs(); g_log = _wfsopen((d + L"TrueCompanions.log").c_str(), L"w", _SH_DENYWR); logf("True Companions 1.1.1"); settings();
     if (!eng::attach()) return;
     g_leash = (float*)(0x225b1e8 + eng::D); if (*g_leash != 35.0f) { logf("leash constant is %f, expected 35. Plugin stays inactive.", *g_leash); return; }
     DWORD o; if (!VirtualProtect(g_leash, 4, PAGE_READWRITE, &o)) { logf("could not unlock leash constant"); return; }

@@ -128,7 +128,7 @@ static void scanPets(Obj* pl) {
         if (found[i] != c.ch) { bool wanted = c.wanted; Mode m = c.mode; bool ps = c.passive; double sp = c.lastSpoke; c = Companion(); c.wanted = wanted || found[i]; c.mode = m; c.passive = ps; c.lastSpoke = sp; c.ch = found[i];
             if (c.ch) { standUp(i, false); T<int>(F_SetPathLimit, c.ch, 6000); c.anchor = pos(c.ch); c.lastPos = p2(c.anchor); } }
         if (c.ch) c.missingSince = 0;
-        else if (c.wanted) { if (!c.missingSince) c.missingSince = g_now; if (g_now - c.missingSince > 6 && g_now - g_levelSince > 6) { c.missingSince = g_now + 20; Obj* s = spawnPet(pl, lv, persona(i).unit); logf("respawned %s: %p", persona(i).key, s); } }
+        else if (c.wanted) { if (!c.missingSince) c.missingSince = g_now; if (g_now - c.missingSince > 6 && g_now - g_levelSince > 6) { c.missingSince = g_now + 20; Obj* s = spawnPet(pl, lv, persona(i).unit); logf("%s was no longer in the party (%u pets) and was called back: %p", persona(i).key, n, s); } }
     }
 }
 static void recruit(int i) {
@@ -242,9 +242,11 @@ static int walk(int i, float arrive) {
 }
 static void setGoal(Companion& c, P2 g) { c.goal = g; c.hasGoal = true; c.goalSince = c.lastProgress = g_now; c.lastPos = p2(pos(c.ch)); c.nextThink = 0; }
 
+static bool listed(Obj* lv, Obj* what) { bool f = false; eachItem(lv, [&](Obj* o) { f = o == what; return !f; }); return f; }
+static bool onGround(Obj* o) { return (isType(o, TY_GOLD) || isType(o, TY_TAKEABLE) || isType(o, TY_SOCKETABLE)) && !at<Obj*>(o, 0x280) && at<u8>(o, 0x69); }
 static void planLoot(Obj* pl) {                                     // hand out nearby drops, nearest companion first
     Obj* lv = level(pl); std::vector<Obj*> ground;
-    eachItem(lv, [&](Obj* o) { if ((isType(o, TY_GOLD) || isType(o, TY_TAKEABLE) || isType(o, TY_SOCKETABLE)) && !at<Obj*>(o, 0x280) && at<u8>(o, 0x69)) ground.push_back(o); return ground.size() < 400; });
+    eachItem(lv, [&](Obj* o) { if (onGround(o)) ground.push_back(o); return ground.size() < 400; });
     for (int i = 0; i < NUM; i++) if (g_c[i].lootItem && std::find(ground.begin(), ground.end(), g_c[i].lootItem) == ground.end()) { g_c[i].lootItem = nullptr; g_c[i].hasGoal = false; }
     int full[NUM] = {}; for (int i = 0; i < NUM; i++) if (g_c[i].ch) { std::vector<SlotRef> v; items(g_c[i].ch, v, &full[i]); }
     for (Obj* o : ground) {
@@ -264,13 +266,13 @@ static void planLoot(Obj* pl) {                                     // hand out 
 static void doLoot(int i) {
     Companion& c = g_c[i]; int r = walk(i, 2.2f); if (r == 0) return; Obj* it = c.lootItem; c.lootItem = nullptr; c.hasGoal = false;
     if (r < 0) { ignoreFor(c, it, 60); return; }
-    ItemInfo f = info(it); std::wstring n = itemName(it); stop(c.ch); T<int>(F_PickupItem, c.ch, it, level(c.ch)); ignoreFor(c, it, 20);
+    if (!listed(level(c.ch), it) || !onGround(it) || d2(c.ch, it) > 7) return;     // someone was faster. The game deletes items at once, so nothing about it may be read before it is found on the ground again
+    ItemInfo f = info(it); if (f.quest) return; std::wstring n = itemName(it); stop(c.ch); T<int>(F_PickupItem, c.ch, it, level(c.ch)); ignoreFor(c, it, 20);
     if (f.unique || f.legendary) say(i, std::wstring(line(i, S_RARE, rnd())) + L" (" + n + L")");
     else if (f.magic && f.equip) sys(std::wstring(persona(i).name) + L" picks up " + n + L".", 0xFF9AB0D8);
     if (f.equip) c.nextGear = g_now + 1.5;
 }
 // ------------------------------------------------------------------ chests
-static bool listed(Obj* lv, Obj* what) { bool f = false; eachItem(lv, [&](Obj* o) { f = o == what; return !f; }); return f; }
 static void planChests(Obj* pl) {
     if (!g_set.chests) return; Obj* lv = level(pl);
     eachItem(lv, [&](Obj* o) {
@@ -367,18 +369,23 @@ static void lookAround(Obj* pl) {                                   // things a 
         for (int i = 0; i < NUM; i++) if (g_c[i].ch && g_c[i].mode == M_EXPLORE && d2(g_c[i].ch, o) < 9) { g_seenChest.push_back(o); sayLine(i, S_CHEST); break; }
         return true; });
 }
+static bool g_autoDone = false;
 void aiTick(Obj* pl, float dt) {
-    g_now += dt; g_lastTick = GetTickCount(); Obj* lv = level(pl); if (!lv) return; if (isMP()) return;
+    g_now += dt; g_lastTick = GetTickCount();
+    if (!playing()) {                                               // the title screen shows the last character in a small scene of its own; whoever joined there would be thrown away with it
+        if (g_level || !g_chat.empty()) { logf("left the game"); g_level = nullptr; g_greeted = g_autoDone = false; g_chat.clear(); for (auto& c : g_c) c = Companion(); }
+        return; }
+    Obj* lv = level(pl); if (!lv) return; if (isMP()) return;
     if (lv != g_level) {
         g_level = lv; g_levelSince = g_now; g_map.reset(); g_seenChest.clear(); bool any = false;
         for (auto& c : g_c) { if (c.mode != M_FOLLOW) c.mode = M_FOLLOW; c.hasGoal = false; c.lootItem = c.chest = nullptr; c.helping = -1; c.ignore.clear(); if (c.ch) any = true; c.ch = nullptr; c.prevTarget = nullptr; c.downUntil = 0; }
-        scanPets(pl); for (auto& c : g_c) if (c.ch) any = true;
+        scanPets(pl); int here = 0; for (auto& c : g_c) if (c.ch) { any = true; here++; } logf("new area, %d companions here", here);
         if (!g_greeted) { g_greeted = true; sys(L"True Companions is ready. Press " + std::wstring(1, (wchar_t)g_set.talkKey) + L" to talk, " + std::wstring(1, (wchar_t)g_set.panelKey) + L" for the party panel, " + std::wstring(1, (wchar_t)g_set.attackKey) + L" to send everyone at your target.", 0xFFFFE08A);
             if (!any) sys(L"Say \"recruit all\" to call Korrin, Lyra, Brandt and Vessa.", 0xFFFFE08A); }
         else if (any) for (int k = 0, i = rnd() % NUM; k < NUM; k++, i = (i + 1) % NUM) if (g_c[i].ch) { bark(i, S_NEWAREA); break; }
     }
     scanPets(pl);
-    if (g_set.autoRecruit && g_now - g_levelSince > 3) { static bool did = false; if (!did) { did = true; for (int i = 0; i < NUM; i++) if (!g_c[i].ch) recruit(i); } }
+    if (g_set.autoRecruit && g_now - g_levelSince > 3) { if (!g_autoDone) { g_autoDone = true; for (int i = 0; i < NUM; i++) if (!g_c[i].ch) recruit(i); } }
     llmPoll();
     if (g_now < g_nextPlan || g_now - g_levelSince < 1.0) return; g_nextPlan = g_now + 0.1;
     if (g_now > g_nextLootScan) { g_nextLootScan = g_now + 0.5; planLoot(pl); planChests(pl); lookAround(pl); }

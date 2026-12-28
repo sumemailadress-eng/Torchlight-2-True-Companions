@@ -258,13 +258,20 @@ static void planLoot(Obj* pl) {                                     // hand out 
             float d = d2(c.ch, o), r = c.mode == M_HOLD ? 8.f : c.mode == M_EXPLORE ? 20.f : 14.f; if (c.mode == M_FOLLOW && d2(pl, o) > 20) continue;
             if (d < r && d < bd) { bd = d; best = i; }
         }
-        if (best >= 0) { Companion& c = g_c[best]; c.lootItem = o; c.lootSince = g_now; setGoal(c, p2(pos(o))); }
+        if (best >= 0) { Companion& c = g_c[best]; c.lootItem = o; c.fetchDist = 0; setGoal(c, p2(pos(o))); }
     }
     for (auto& c : g_c) if (c.lootOnce && !c.lootItem) c.lootOnce = false;
     for (int i = 0; i < NUM; i++) { Companion& c = g_c[i]; if (c.ch && !full[i] && g_loot >= LOOT_MAGIC && g_now - c.lastFull > 240) { c.lastFull = g_now; sayLine(i, S_FULL); } }
 }
-static void doLoot(int i) {
-    Companion& c = g_c[i]; int r = walk(i, 2.2f); if (r == 0) return; Obj* it = c.lootItem; c.lootItem = nullptr; c.hasGoal = false;
+// loot and chests are picked by distance as the crow flies; with a wall in between the way there can be very long. Scouts may take it, everyone else stays with the group
+static bool tooFar(Companion& c, Obj* pl) {
+    if (c.mode == M_EXPLORE) return false; P2 me = p2(pos(c.ch)); float d = dist(me, c.goal);
+    if (c.fetchDist <= 0) c.fetchDist = std::max(d, 1.f);          // measured when setting off, and again after a fight, which may have ended somewhere else
+    return d > c.fetchDist + 8 || d > 26 || dist(me, c.mode == M_HOLD ? p2(c.anchor) : p2(pos(pl))) > 26;
+}
+static void doLoot(int i, Obj* pl) {
+    Companion& c = g_c[i]; if (tooFar(c, pl)) { ignoreFor(c, c.lootItem, 60); c.lootItem = nullptr; c.hasGoal = false; stop(c.ch); return; }
+    int r = walk(i, 2.2f); if (r == 0) return; Obj* it = c.lootItem; c.lootItem = nullptr; c.hasGoal = false;
     if (r < 0) { ignoreFor(c, it, 60); return; }
     if (!listed(level(c.ch), it) || !onGround(it) || d2(c.ch, it) > 7) return;     // someone was faster. The game deletes items at once, so nothing about it may be read before it is found on the ground again
     ItemInfo f = info(it); if (f.quest) return; std::wstring n = itemName(it); stop(c.ch); T<int>(F_PickupItem, c.ch, it, level(c.ch)); ignoreFor(c, it, 20);
@@ -282,12 +289,13 @@ static void planChests(Obj* pl) {
         for (int i = 0; i < NUM; i++) {
             Companion& c = g_c[i]; if (!c.ch || c.lootItem || c.chest || c.helping >= 0 || c.downUntil > 0 || busy(state(c.ch)) || c.orderUntil > g_now || ignored(c, o)) continue;
             float d = d2(c.ch, o), r = c.mode == M_HOLD ? 8.f : c.mode == M_EXPLORE ? 22.f : 15.f; if (c.mode == M_FOLLOW && d2(pl, o) > 20) continue; if (d < r && d < bd) { bd = d; best = i; } }
-        if (best >= 0) { Companion& c = g_c[best]; Vec3 g; if (!openPos(lv, pos(o), g)) g = pos(o); c.chest = o; setGoal(c, p2(g)); }
+        if (best >= 0) { Companion& c = g_c[best]; Vec3 g; if (!openPos(lv, pos(o), g)) g = pos(o); c.chest = o; c.fetchDist = 0; setGoal(c, p2(g)); }
         return true; });
 }
 static void doChest(int i, Obj* pl) {
     Companion& c = g_c[i]; Obj* o = c.chest; auto drop = [&] { c.chest = nullptr; c.hasGoal = false; };
     if (!listed(level(c.ch), o) || !usable(o)) { drop(); return; }
+    if (tooFar(c, pl)) { ignoreFor(c, o, 60); drop(); stop(c.ch); return; }
     int r = d2(c.ch, o) < 3.2f ? 1 : walk(i, 1.2f); if (r == 0) return; if (r < 0 || d2(c.ch, o) > 7) { ignoreFor(c, o, 90); drop(); return; }
     stop(c.ch); drop(); ignoreFor(c, o, 120); openFor(o, pl); if (!usable(o)) sayEvent(i, E_OPENED); logf("%s opens %ls: %s", persona(i).key, unitName(o), usable(o) ? "refused" : "ok");
 }
@@ -335,6 +343,7 @@ static void think(int i, Obj* pl) {                                 // runs ten 
     if (c.passive && t && c.orderUntil < g_now) { setTarget(ch, nullptr); setState(ch, ST_IDLE); return; }
     if (g_set.autoEquip && c.nextGear && g_now > c.nextGear && !combat) { c.nextGear = 0; upgradeGear(i, true); }
     if (combat || c.downUntil > 0) {
+        c.fetchDist = 0;
         P2 me = p2(pos(ch));                                        // a chase that lands no blow for a while is not going to: pick something else
         if (st == ST_HUNT && t) { float th = hp(t); if (t != huntOf || th < c.huntHp - 0.5f || T<bool>(F_IsAttacking, ch) || T<bool>(F_IsUsingSkill, ch)) { huntOf = t; c.huntHp = th; c.huntSince = g_now; }
             else if (g_now - c.huntSince > (c.mode == M_FOLLOW ? 20 : 11)) { ignoreFor(c, t, 25); setTarget(ch, nullptr); setState(ch, ST_IDLE); huntOf = nullptr; } }
@@ -344,7 +353,7 @@ static void think(int i, Obj* pl) {                                 // runs ten 
     if (c.helping >= 0 && !c.passive) { Obj* e = findEnemy(i, 8); if (e && engage(i, e)) return; }
     if (g_set.defeat && doHelp(i)) return;
     if (c.chest) { doChest(i, pl); return; }
-    if (c.lootItem) { doLoot(i); return; }
+    if (c.lootItem) { doLoot(i, pl); return; }
     if (c.mode == M_EXPLORE) { doExplore(i); return; }
     if (c.mode == M_HOLD) { if (dist(p2(pos(ch)), p2(c.anchor)) > 3.5f) { if (!c.hasGoal) setGoal(c, p2(c.anchor)); if (walk(i, 1.8f)) c.hasGoal = false; } else c.hasGoal = false; return; }
     float d = d2(ch, pl);                                           // following: the engine keeps formation, this only handles falling far behind

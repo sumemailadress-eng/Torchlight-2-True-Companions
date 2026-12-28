@@ -12,7 +12,7 @@ struct Companion {
     Vec3 anchor = {}; brain::P2 goal = {}, heading = {1, 0}, lastPos = {}; bool hasGoal = false;
     double goalSince = 0, lastProgress = 0, missingSince = 0, downUntil = 0, orderUntil = 0, lastSpoke = -99, lastRecover = 0, nextThink = 0, farSince = 0, nextGear = 0, lastFull = -999, scoutWait = 0;
     int lastState = 0, exploreFails = 0;
-    Obj* lootItem = nullptr; double lootSince = 0; bool lootOnce = false;
+    Obj* lootItem = nullptr; float fetchDist = 0; bool lootOnce = false;
     std::vector<std::pair<Obj*, double>> ignore;                    // unreachable targets/items, with expiry
     Obj* prevTarget = nullptr; Obj* chest = nullptr; int helping = -1; float rescue = 0; double nextWeapon = 0; float weapon = 1; float huntHp = 0; double huntSince = 0;
 };

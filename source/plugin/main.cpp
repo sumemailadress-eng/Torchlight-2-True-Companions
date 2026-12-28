@@ -31,7 +31,7 @@ static int __fastcall monThink(void* self, void*, float dt, int b) {
 extern "C" __declspec(dllexport) void __cdecl dllStartPlugin() {
     static bool once; if (once) return; once = true; wchar_t x[MAX_PATH]; GetModuleFileNameW(nullptr, x, MAX_PATH); if (!wcsstr(_wcslwr(x), L"torchlight2.exe")) return;  // editor and other tools: do nothing
     HMODULE pin; GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, (LPCWSTR)&dllStartPlugin, &pin);   // our hooks outlive the unload at exit
-    std::wstring d = docs(); g_log = _wfsopen((d + L"TrueCompanions.log").c_str(), L"w", _SH_DENYWR); logf("True Companions 1.1.1"); settings();
+    std::wstring d = docs(); g_log = _wfsopen((d + L"TrueCompanions.log").c_str(), L"w", _SH_DENYWR); logf("True Companions 1.1.2"); settings();
     if (!eng::attach()) return;
     g_leash = (float*)(0x225b1e8 + eng::D); if (*g_leash != 35.0f) { logf("leash constant is %f, expected 35. Plugin stays inactive.", *g_leash); return; }
     DWORD o; if (!VirtualProtect(g_leash, 4, PAGE_READWRITE, &o)) { logf("could not unlock leash constant"); return; }

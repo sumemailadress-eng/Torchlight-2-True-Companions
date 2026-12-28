@@ -59,21 +59,21 @@ You do not need to install anything else to play.
 
 ## Install
 
-1. Download this repository with **Code > Download ZIP** and unpack it.
-2. Close the game and its mod launcher.
-3. Open PowerShell in the unpacked folder and run:
+1. Download **TrueCompanions-1.1.2.zip** from the [latest release](https://github.com/sumemailadress-eng/Torchlight-2-True-Companions/releases/latest).
+2. Unpack the whole ZIP file.
+3. Close the game and its mod launcher.
+4. Double-click **Install.bat**.
+5. A window asks for your Torchlight 2 folder, the one with `Torchlight2.exe` in it. If the installer found the game, the folder is already selected. Press **OK**.
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\Install.ps1
-   ```
+Windows may warn about a file from the internet, and asks for permission if the game folder is protected. The installer stops without changing anything if the game is not the GOG version 1.27.
 
-If the game is not in `C:\Program Files (x86)\GOG Galaxy\Games\Torchlight 2`, give its folder:
+To update, do the same with the newer version. It keeps your settings.
+
+You can also run it from PowerShell and give the folder yourself:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\Install.ps1 -Game "D:\Games\Torchlight 2"
 ```
-
-If Windows denies access to the game folder, open PowerShell as administrator and run it again. To update, run the installer from the newer version. It keeps your settings.
 
 <details>
 <summary>What the installer changes</summary>
@@ -231,6 +231,10 @@ Orders are never sent to the model, only chat that is not an order. The plugin t
 
 ## Changes
 
+**1.1.2**
+- Companions who follow you no longer run a long way around a wall for loot or a chest on the other side. They give up when the way leads off, and stay within about 26 paces of you. Scouts sent to explore still go anywhere.
+- New installer: double-click `Install.bat` and choose the game folder.
+
 **1.1.1**
 - Fixed the errors logged as `fault c0000005 at 005a5114 in tick`. A companion could reach for gold that had been picked up a moment earlier. They now check that an item is still on the ground first.
 - Companions can no longer be recruited on the title screen. Before, they were lost when the game loaded and came back a few seconds later, and they could also join a different character.
@@ -245,7 +249,7 @@ The log is `Documents\My Games\Runic Games\Torchlight 2\TrueCompanions.log`. It 
 
 | Problem | What to try |
 |---|---|
-| **T** does nothing | It only works in the game world, not on the title screen. Otherwise check the log. `attached to Torchlight II 1.27` means the plugin loaded. No log means the plugin did not start: run `Install.ps1` again |
+| **T** does nothing | It only works in the game world, not on the title screen. Otherwise check the log. `attached to Torchlight II 1.27` means the plugin loaded. No log means the plugin did not start: run `Install.bat` again |
 | The log says the plugin stays inactive | Your game is a different build |
 | `recruit all` brings nobody | The mod itself is not switched on. Use the desktop shortcut, or switch on True Companions in the mod launcher |
 | My character is missing | Modded characters are saved separately, in `modsave` |
@@ -255,13 +259,9 @@ When reporting a problem, include the log and what you were doing at the time.
 
 ## Uninstall
 
-Dismiss your companions by name in game first, close the game, then run:
+Dismiss your companions by name in game first, close the game, then double-click **Uninstall.bat**. It finds the game folder by itself, or asks if it cannot.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\Uninstall.ps1
-```
-
-Add `-Game "..."` if the game is in another folder. It removes everything the installer added, including your `TrueCompanions.ini`, and takes the added line out of `Plugins.cfg`.
+It removes everything the installer added, including your `TrueCompanions.ini`, and takes the added line out of `Plugins.cfg`.
 
 ## How it works
 
@@ -281,7 +281,9 @@ Errors inside the plugin are caught and logged. After more than eight it switche
 
 | Path | What it is |
 |---|---|
-| `Install.ps1`, `Uninstall.ps1` | Installer and uninstaller |
+| `Install.bat`, `Install.ps1` | Installer |
+| `Uninstall.bat`, `Uninstall.ps1` | Uninstaller |
+| `GameFolder.ps1` | Finds the game folder and asks for it, for both |
 | `TrueCompanions.MOD` | Built data mod |
 | `Plugin_Companions.dll` | Built plugin, 32-bit |
 | `TrueCompanions.ini` | Default settings |
